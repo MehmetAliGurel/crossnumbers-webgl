@@ -24,6 +24,10 @@
                  justify-content: center; gap: 16px; font: 600 20px system-ui, sans-serif; color: #27364d; }
       #bar { width: 60%; height: 8px; border-radius: 4px; background: #c9d3e6; overflow: hidden; }
       #fill { width: 0; height: 100%; background: #3b6fd4; transition: width .1s linear; }
+      #load-error { display: none; flex-direction: column; align-items: center; gap: 14px; text-align: center;
+                    padding: 0 24px; font-weight: 500; }
+      #load-error button { font: 600 18px system-ui, sans-serif; color: #fff; background: #3b6fd4; border: 0;
+                           border-radius: 10px; padding: 12px 28px; cursor: pointer; }
       html.dark #loading { color: #e6ecf5; }
       html.dark #bar { background: #2a364a; }
     </style>
@@ -48,10 +52,13 @@
         <div id="loading">
           <div>Crossnumbers</div>
           <div id="bar"><div id="fill"></div></div>
+          <div id="load-error">
+            <div>The game could not load. Please check your connection and try again.</div>
+            <button type="button" onclick="cnReload()">Reload</button>
+          </div>
         </div>
       </div>
     </div>
-    <script src="Build/c2040bd4f18e82f9b18e8cd31a74c5da.loader.js"></script>
     <script>
       // Portrait frame as large as the visible area allows: at least 9:16 tall, with no upper limit, so phones in
       // portrait (narrower than 9:16, any height) fill the whole visible area and the menu backdrop runs off the top
@@ -127,35 +134,81 @@
         window.cnSetPageBackground(saved || "#e3e8f4");
       })();
 
-      createUnityInstance(document.querySelector("#unity-canvas"), {
-        arguments: [],
-        dataUrl: "Build/5dc21ce2f633f46e02fd2bc3408d2093.data.unityweb",
-        frameworkUrl: "Build/e38299711441c825c816ac4346371bce.framework.js.unityweb",
-        codeUrl: "Build/4d5d041fa7ee72e53bcc5ef9f8e4d72a.wasm.unityweb",
-        streamingAssetsUrl: "StreamingAssets",
-        companyName: "Mali Gurel",
-        productName: "Crossnumbers",
-        productVersion: "0.1.0",
-      }, function (progress) {
-        document.getElementById("fill").style.width = Math.round(progress * 100) + "%";
-      }).then(function () {
-        document.getElementById("loading").style.display = "none";
-        try { sessionStorage.removeItem("crossnumbers.reloaded"); } catch (e) {}
-      }).catch(function (message) {
-        // A browser can keep a cached index.html from the previous deploy whose hashed build files no longer exist
-        // (GitHub Pages lets HTML be cached for minutes). Reload once with a cache-busting parameter before giving up.
-        var retried = false;
-        try { retried = sessionStorage.getItem("crossnumbers.reloaded") === "1"; } catch (e) {}
-        if (!retried) {
-          try { sessionStorage.setItem("crossnumbers.reloaded", "1"); } catch (e) {}
-          var url = new URL(window.location.href);
-          url.searchParams.set("r", Date.now().toString());
-          window.location.replace(url.toString());
-          return;
-        }
-        try { sessionStorage.removeItem("crossnumbers.reloaded"); } catch (e) {}
-        alert(message);
-      });
+      // Load failures (a transient 503 from the static host, a dropped connection) must never leave the page hanging on
+      // the loading bar: show a short message with a Reload button instead.
+      window.cnReload = function () {
+        var url = new URL(window.location.href);
+        url.searchParams.set("r", Date.now().toString());
+        window.location.replace(url.toString());
+      };
+      function showLoadError() {
+        document.getElementById("bar").style.display = "none";
+        document.getElementById("load-error").style.display = "flex";
+      }
+
+      // The loader script is added from code so a failed request can be retried once (after ~2 s, cache-busted).
+      function loadLoader(attempt) {
+        var script = document.createElement("script");
+        script.src = "Build/274996ba933db0e4a21120ab5f3c2e52.loader.js" + (attempt > 0 ? "?r=" + Date.now() : "");
+        script.onload = startUnity;
+        script.onerror = function () {
+          script.parentNode.removeChild(script);
+          if (attempt === 0) { setTimeout(function () { loadLoader(1); }, 2000); return; }
+          // Still failing: a cached index.html may name a loader from an older deploy. Reload the page once
+          // (cache-busted, shared flag with the load rejection below), then give up with the message.
+          var retried = false;
+          try { retried = sessionStorage.getItem("crossnumbers.reloaded") === "1"; } catch (e) {}
+          if (!retried) {
+            try { sessionStorage.setItem("crossnumbers.reloaded", "1"); } catch (e) {}
+            window.cnReload();
+            return;
+          }
+          try { sessionStorage.removeItem("crossnumbers.reloaded"); } catch (e) {}
+          showLoadError();
+        };
+        document.body.appendChild(script);
+      }
+
+      function startUnity() {
+        if (typeof createUnityInstance !== "function") { showLoadError(); return; }
+        createUnityInstance(document.querySelector("#unity-canvas"), {
+          arguments: [],
+          dataUrl: "Build/d22023d8b2b96886a89c613e62a3e6c9.data.unityweb",
+          frameworkUrl: "Build/e38299711441c825c816ac4346371bce.framework.js.unityweb",
+          codeUrl: "Build/092cbdabd9f463bd5b71b084976b9d15.wasm.unityweb",
+          streamingAssetsUrl: "StreamingAssets",
+          companyName: "Mali Gurel",
+          productName: "Crossnumbers",
+          productVersion: "0.1.0",
+          // Unity reports some load errors only through this banner callback: treat them like a rejected load.
+          showBanner: function (msg, type) {
+            if (window.console) console.warn(msg);
+            if (type === "error" && document.getElementById("loading").style.display !== "none") showLoadError();
+          },
+        }, function (progress) {
+          document.getElementById("fill").style.width = Math.round(progress * 100) + "%";
+        }).then(function () {
+          document.getElementById("loading").style.display = "none";
+          try { sessionStorage.removeItem("crossnumbers.reloaded"); } catch (e) {}
+        }).catch(function (message) {
+          // A browser can keep a cached index.html from the previous deploy whose hashed build files no longer exist
+          // (GitHub Pages lets HTML be cached for minutes). Reload once with a cache-busting parameter before giving up.
+          var retried = false;
+          try { retried = sessionStorage.getItem("crossnumbers.reloaded") === "1"; } catch (e) {}
+          if (!retried) {
+            try { sessionStorage.setItem("crossnumbers.reloaded", "1"); } catch (e) {}
+            var url = new URL(window.location.href);
+            url.searchParams.set("r", Date.now().toString());
+            window.location.replace(url.toString());
+            return;
+          }
+          try { sessionStorage.removeItem("crossnumbers.reloaded"); } catch (e) {}
+          if (window.console) console.error(message);
+          showLoadError();
+        });
+      }
+
+      loadLoader(0);
     </script>
   </body>
 </html>
