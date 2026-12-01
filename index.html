@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes">
+    <meta name="theme-color" content="#e3e8f4">
     <title>Crossnumbers</title>
     <style>
       html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #e3e8f4;
@@ -12,15 +13,31 @@
       #stage { position: fixed; top: env(safe-area-inset-top, 0px); right: env(safe-area-inset-right, 0px);
                bottom: env(safe-area-inset-bottom, 0px); left: env(safe-area-inset-left, 0px);
                display: flex; align-items: center; justify-content: center; }
-      #frame { position: relative; background: #e3e8f4; }
+      #frame { position: relative; background: transparent; }
       #unity-canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
       #loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
                  justify-content: center; gap: 16px; font: 600 20px system-ui, sans-serif; color: #27364d; }
       #bar { width: 60%; height: 8px; border-radius: 4px; background: #c9d3e6; overflow: hidden; }
       #fill { width: 0; height: 100%; background: #3b6fd4; transition: width .1s linear; }
+      html.dark #loading { color: #e6ecf5; }
+      html.dark #bar { background: #2a364a; }
     </style>
   </head>
   <body>
+    <script>
+      // Apply the saved theme's page colour before the game loads (the game stores it on every theme change),
+      // so Safari's strips and toolbar tint match the theme from the first frame.
+      (function () {
+        var bg = null;
+        try { bg = localStorage.getItem("crossnumbers.pageBackground"); } catch (e) {}
+        if (!bg || !/^#[0-9a-fA-F]{6}$/.test(bg)) return;
+        document.documentElement.style.background = bg;
+        document.body.style.background = bg;
+        document.querySelector('meta[name="theme-color"]').setAttribute("content", bg);
+        var r = parseInt(bg.substr(1, 2), 16), g = parseInt(bg.substr(3, 2), 16), b = parseInt(bg.substr(5, 2), 16);
+        if (0.299 * r + 0.587 * g + 0.114 * b < 128) document.documentElement.classList.add("dark");
+      })();
+    </script>
     <div id="stage">
       <div id="frame">
         <canvas id="unity-canvas" tabindex="-1"></canvas>
@@ -30,7 +47,7 @@
         </div>
       </div>
     </div>
-    <script src="Build/03c59cb4f373fbf84bcace9d6eec3cda.loader.js"></script>
+    <script src="Build/c1046640213f492ff6d426bf5b4a6baa.loader.js"></script>
     <script>
       // Portrait frame as large as the visible area allows: at least 9:16 tall, up to 9:21.6 on tall phones
       // (the game gives the extra height to the number bank; keep ScreenLayout.MaxAspect in sync).
@@ -61,9 +78,9 @@
 
       createUnityInstance(document.querySelector("#unity-canvas"), {
         arguments: [],
-        dataUrl: "Build/847874a86cdd06c7a1061841efd34f3a.data.unityweb",
-        frameworkUrl: "Build/cfb6a513aae37109da67fb294537f7fe.framework.js.unityweb",
-        codeUrl: "Build/d3def29b89d6c4708e3acabf2de9a5c1.wasm.unityweb",
+        dataUrl: "Build/9b0bcd88435f3ac14e351dfad98f5e09.data.unityweb",
+        frameworkUrl: "Build/cad6aba8ec40c5698362fbef99d366bd.framework.js.unityweb",
+        codeUrl: "Build/28042da5f5a84f516853da1c6013194a.wasm.unityweb",
         streamingAssetsUrl: "StreamingAssets",
         companyName: "Mali Gurel",
         productName: "Crossnumbers",
@@ -72,7 +89,20 @@
         document.getElementById("fill").style.width = Math.round(progress * 100) + "%";
       }).then(function () {
         document.getElementById("loading").style.display = "none";
+        try { sessionStorage.removeItem("crossnumbers.reloaded"); } catch (e) {}
       }).catch(function (message) {
+        // A browser can keep a cached index.html from the previous deploy whose hashed build files no longer exist
+        // (GitHub Pages lets HTML be cached for minutes). Reload once with a cache-busting parameter before giving up.
+        var retried = false;
+        try { retried = sessionStorage.getItem("crossnumbers.reloaded") === "1"; } catch (e) {}
+        if (!retried) {
+          try { sessionStorage.setItem("crossnumbers.reloaded", "1"); } catch (e) {}
+          var url = new URL(window.location.href);
+          url.searchParams.set("r", Date.now().toString());
+          window.location.replace(url.toString());
+          return;
+        }
+        try { sessionStorage.removeItem("crossnumbers.reloaded"); } catch (e) {}
         alert(message);
       });
     </script>
