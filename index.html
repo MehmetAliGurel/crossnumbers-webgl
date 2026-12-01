@@ -14,6 +14,11 @@
                bottom: env(safe-area-inset-bottom, 0px); left: env(safe-area-inset-left, 0px);
                display: flex; align-items: center; justify-content: center; background: var(--page-bg, #e3e8f4); }
       #frame { position: relative; background: transparent; }
+      /* Fixed bars at the top and bottom edges in the page colour (2% alpha). iOS Safari tints its status-bar and
+         toolbar areas from the topmost fixed element at each edge, re-sampling only when that element is replaced
+         and ignoring elements under 64 px at the top; cnSetPageBackground re-inserts these bars on every theme
+         change (verified in the iOS 27 simulator, both directions). */
+      .cn-edge { position: fixed; left: 0; right: 0; z-index: 2; pointer-events: none; }
       #unity-canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
       #loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
                  justify-content: center; gap: 16px; font: 600 20px system-ui, sans-serif; color: #27364d; }
@@ -56,6 +61,48 @@
       // Width-limited phones use the exact width, so no sub-pixel gap shows at the edges.
       var stage = document.getElementById("stage");
       var frame = document.getElementById("frame");
+
+      // Theme colour around the game: called by the game on every theme change (PageBackground.jslib) and at load
+      // with the saved colour. Sets the html/body/stage backgrounds and theme-color, and replaces the edge bars so
+      // iOS Safari re-tints its bars live.
+      var pageBg = null;
+      function placeEdges() {
+        var old = document.querySelectorAll(".cn-edge");
+        for (var i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
+        if (!pageBg) return;
+        // 64 px tall and only 2% opaque: tall enough for Safari's top-edge sampling, practically invisible where they
+        // overlap the game (whose own background is the same colour), and never in the way of touches.
+        var r = parseInt(pageBg.substr(1, 2), 16), g = parseInt(pageBg.substr(3, 2), 16), b = parseInt(pageBg.substr(5, 2), 16);
+        ["top", "bottom"].forEach(function (edge) {
+          var bar = document.createElement("div");
+          bar.className = "cn-edge";
+          bar.style[edge] = "0";
+          bar.style.height = "64px";
+          bar.style.backgroundColor = "rgba(" + r + "," + g + "," + b + ",0.02)";
+          document.body.appendChild(bar);
+        });
+      }
+      window.cnSetPageBackground = function (css) {
+        if (!/^#[0-9a-fA-F]{6}$/.test(css)) return;
+        pageBg = css;
+        var root = document.documentElement;
+        root.style.setProperty("--page-bg", css);
+        root.style.backgroundColor = css;
+        document.body.style.backgroundColor = css;
+        stage.style.backgroundColor = css;
+        var metas = document.querySelectorAll('meta[name="theme-color"]');
+        for (var i = 0; i < metas.length; i++) metas[i].parentNode.removeChild(metas[i]);
+        var meta = document.createElement("meta");
+        meta.setAttribute("name", "theme-color");
+        meta.setAttribute("content", css);
+        document.head.appendChild(meta);
+        var r = parseInt(css.substr(1, 2), 16), g = parseInt(css.substr(3, 2), 16), b = parseInt(css.substr(5, 2), 16);
+        var dark = 0.299 * r + 0.587 * g + 0.114 * b < 128;
+        root.classList.toggle("dark", dark);
+        root.style.colorScheme = dark ? "dark" : "light";
+        try { localStorage.setItem("crossnumbers.pageBackground", css); } catch (e) {}
+        placeEdges();
+      };
       function fit() {
         var w = stage.clientWidth || window.innerWidth;
         var h = stage.clientHeight || window.innerHeight;
@@ -67,6 +114,7 @@
         var height = Math.min(h, width * 2.4);
         frame.style.width = (width >= w ? w : Math.floor(width)) + "px";
         frame.style.height = (height >= h ? h : Math.floor(height)) + "px";
+        placeEdges();
       }
       var fitTimer = 0;
       function fitSoon() { fit(); clearTimeout(fitTimer); fitTimer = setTimeout(fit, 250); }
@@ -74,11 +122,16 @@
       window.addEventListener("orientationchange", fitSoon);
       if (window.visualViewport) window.visualViewport.addEventListener("resize", fitSoon);
       fit();
+      (function () {
+        var saved = null;
+        try { saved = localStorage.getItem("crossnumbers.pageBackground"); } catch (e) {}
+        window.cnSetPageBackground(saved || "#e3e8f4");
+      })();
 
       createUnityInstance(document.querySelector("#unity-canvas"), {
         arguments: [],
         dataUrl: "Build/dc44565faa854b8a25943078198f9f62.data.unityweb",
-        frameworkUrl: "Build/b505b8bdaf28ad32134c24732d9990b1.framework.js.unityweb",
+        frameworkUrl: "Build/62223b4b334f669c000c04852faa7e4d.framework.js.unityweb",
         codeUrl: "Build/3d880366a6cbc089fe68bbbdf7ee17c9.wasm.unityweb",
         streamingAssetsUrl: "StreamingAssets",
         companyName: "Mali Gurel",
