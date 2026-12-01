@@ -5,8 +5,13 @@
     <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes">
     <title>Crossnumbers</title>
     <style>
-      html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #e3e8f4; }
-      #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+      html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #e3e8f4;
+                   overscroll-behavior: none; -webkit-user-select: none; user-select: none;
+                   -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+      /* Visible area minus the safe-area insets (notch, home indicator); the frame is fitted inside it. */
+      #stage { position: fixed; top: env(safe-area-inset-top, 0px); right: env(safe-area-inset-right, 0px);
+               bottom: env(safe-area-inset-bottom, 0px); left: env(safe-area-inset-left, 0px);
+               display: flex; align-items: center; justify-content: center; }
       #frame { position: relative; background: #e3e8f4; }
       #unity-canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
       #loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
@@ -25,27 +30,40 @@
         </div>
       </div>
     </div>
-    <script src="Build/9fdfef9038b8fa6dc96d1b9df19c72d0.loader.js"></script>
+    <script src="Build/fa289c4ff3b25afff95492c43425e066.loader.js"></script>
     <script>
-      // Portrait frame as large as the window allows: at least 9:16 tall, up to 9:21.6 on tall phones
-      // (the game gives the extra height to the number bank; keep MaxAspect in Bootstrap.cs in sync).
-      // Width-limited phones use the exact window width, so no sub-pixel gap shows at the edges.
+      // Portrait frame as large as the visible area allows: at least 9:16 tall, up to 9:21.6 on tall phones
+      // (the game gives the extra height to the number bank; keep ScreenLayout.MaxAspect in sync).
+      // Phones in portrait (narrower than 9:16) fill the whole visible area; desktops get a centred 9:16 frame,
+      // taller only when the window is narrow. The visible area is the stage (window minus safe-area insets),
+      // capped by visualViewport so iOS Safari's toolbars never cover the bottom of the bank.
+      // Width-limited phones use the exact width, so no sub-pixel gap shows at the edges.
+      var stage = document.getElementById("stage");
       var frame = document.getElementById("frame");
       function fit() {
-        var w = window.innerWidth, h = window.innerHeight;
+        var w = stage.clientWidth || window.innerWidth;
+        var h = stage.clientHeight || window.innerHeight;
+        if (window.visualViewport && window.visualViewport.scale === 1) {
+          h = Math.min(h, Math.floor(window.visualViewport.height));
+          w = Math.min(w, Math.floor(window.visualViewport.width));
+        }
         var width = Math.min(w, h * 9 / 16);
         var height = Math.min(h, width * 2.4);
         frame.style.width = (width >= w ? w : Math.floor(width)) + "px";
         frame.style.height = (height >= h ? h : Math.floor(height)) + "px";
       }
-      window.addEventListener("resize", fit);
+      var fitTimer = 0;
+      function fitSoon() { fit(); clearTimeout(fitTimer); fitTimer = setTimeout(fit, 250); }
+      window.addEventListener("resize", fitSoon);
+      window.addEventListener("orientationchange", fitSoon);
+      if (window.visualViewport) window.visualViewport.addEventListener("resize", fitSoon);
       fit();
 
       createUnityInstance(document.querySelector("#unity-canvas"), {
         arguments: [],
-        dataUrl: "Build/6f1ce4e19aee493096f2e26f36747f58.data.unityweb",
+        dataUrl: "Build/1666aa61ce71c4f337c510053b3bef13.data.unityweb",
         frameworkUrl: "Build/4b6a65823532b518666a6108d87677fa.framework.js.unityweb",
-        codeUrl: "Build/19cc0c98b5945cee43bbab4e2587a309.wasm.unityweb",
+        codeUrl: "Build/1fa108c93a7e24d69b54b6a3195364c8.wasm.unityweb",
         streamingAssetsUrl: "StreamingAssets",
         companyName: "Mali Gurel",
         productName: "Crossnumbers",
