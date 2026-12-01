@@ -149,7 +149,7 @@
       // The loader script is added from code so a failed request can be retried once (after ~2 s, cache-busted).
       function loadLoader(attempt) {
         var script = document.createElement("script");
-        script.src = "Build/e5a45db9cced7994f68323756b125818.loader.js" + (attempt > 0 ? "?r=" + Date.now() : "");
+        script.src = "Build/c7674ff742e89313aea885bb981f1f50.loader.js" + (attempt > 0 ? "?r=" + Date.now() : "");
         script.onload = startUnity;
         script.onerror = function () {
           script.parentNode.removeChild(script);
@@ -173,9 +173,9 @@
         if (typeof createUnityInstance !== "function") { showLoadError(); return; }
         createUnityInstance(document.querySelector("#unity-canvas"), {
           arguments: [],
-          dataUrl: "Build/8f36f74e609d2675bfe7e09dfdd10ffc.data.unityweb",
+          dataUrl: "Build/b75d1fff375f50ad644d2f7dca20c588.data.unityweb",
           frameworkUrl: "Build/e38299711441c825c816ac4346371bce.framework.js.unityweb",
-          codeUrl: "Build/8406ef9a46526ecfb612f0673e1de1c6.wasm.unityweb",
+          codeUrl: "Build/3fba8f2b3d2f7caf8e0666eb485c49c5.wasm.unityweb",
           streamingAssetsUrl: "StreamingAssets",
           companyName: "Mali Gurel",
           productName: "Crossnumbers",
