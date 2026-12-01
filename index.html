@@ -51,12 +51,12 @@
         </div>
       </div>
     </div>
-    <script src="Build/cc067497e05110c1e7ab21f35e525b13.loader.js"></script>
+    <script src="Build/4828e7b9816a49847007f2f210dcf8e7.loader.js"></script>
     <script>
-      // Portrait frame as large as the visible area allows: at least 9:16 tall, up to 9:21.6 on tall phones
-      // (the game gives the extra height to the number bank; keep ScreenLayout.MaxAspect in sync).
-      // Phones in portrait (narrower than 9:16) fill the whole visible area; desktops get a centred 9:16 frame,
-      // taller only when the window is narrow. The visible area is the stage (window minus safe-area insets),
+      // Portrait frame as large as the visible area allows: at least 9:16 tall, with no upper limit, so phones in
+      // portrait (narrower than 9:16, any height) fill the whole visible area and the menu backdrop runs off the top
+      // edge (the game gives the extra height to the bank / empty space below). Desktops get a centred 9:16 frame at
+      // full height, taller only when the window is narrow. The visible area is the stage (window minus safe-area insets),
       // capped by visualViewport so iOS Safari's toolbars never cover the bottom of the bank.
       // Width-limited phones use the exact width, so no sub-pixel gap shows at the edges.
       var stage = document.getElementById("stage");
@@ -111,9 +111,8 @@
           w = Math.min(w, Math.floor(window.visualViewport.width));
         }
         var width = Math.min(w, h * 9 / 16);
-        var height = Math.min(h, width * 2.4);
         frame.style.width = (width >= w ? w : Math.floor(width)) + "px";
-        frame.style.height = (height >= h ? h : Math.floor(height)) + "px";
+        frame.style.height = h + "px";
         placeEdges();
       }
       var fitTimer = 0;
@@ -130,9 +129,9 @@
 
       createUnityInstance(document.querySelector("#unity-canvas"), {
         arguments: [],
-        dataUrl: "Build/3999df11ad71b37f9786273097f0c150.data.unityweb",
+        dataUrl: "Build/c04de9c730afb0d5dc4ca658b88d91e2.data.unityweb",
         frameworkUrl: "Build/e38299711441c825c816ac4346371bce.framework.js.unityweb",
-        codeUrl: "Build/6ed5db2376820f26066dacc578be848b.wasm.unityweb",
+        codeUrl: "Build/ad5f9d68ed33c75bc032be4db0866194.wasm.unityweb",
         streamingAssetsUrl: "StreamingAssets",
         companyName: "Mali Gurel",
         productName: "Crossnumbers",
